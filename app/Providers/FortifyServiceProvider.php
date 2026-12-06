@@ -13,6 +13,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -33,6 +34,17 @@ class FortifyServiceProvider extends ServiceProvider
                 return $request->user()->role === 'admin'
                     ? redirect()->route('admin.dashboard')
                     : redirect()->intended('/');
+            }
+        });
+
+        $this->app->instance(RegisterResponse::class, new class implements RegisterResponse {
+            public function toResponse($request)
+            {
+                if ($request->wantsJson()) {
+                    return response()->json(['created' => true], 201);
+                }
+
+                return redirect('/')->with('success', 'Registrasi akun berhasil! Selamat datang di Sari Kacang Hijau Bendo.');
             }
         });
     }

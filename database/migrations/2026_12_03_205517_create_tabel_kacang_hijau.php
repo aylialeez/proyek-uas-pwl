@@ -20,6 +20,7 @@ return new class extends Migration
             $table->decimal('harga', 10, 2);
             $table->unsignedInteger('stok')->default(0);
             $table->unsignedInteger('ukuran_ml')->nullable();
+            $table->text('deskripsi')->nullable();
             $table->foreignId('id_kategori')->constrained('kategori', 'id_kategori')->restrictOnDelete();
             $table->timestamps();
         });
@@ -34,8 +35,10 @@ return new class extends Migration
             $table->enum('wilayah', ['Kota Blitar', 'Kabupaten Blitar'])->nullable();
             $table->decimal('ongkir', 10, 2)->default(0);
             $table->decimal('total_harga', 10, 2)->default(0);   // subtotal menu + ongkir
-            $table->enum('status_transaksi', ['Proses Pembuatan', 'Pengiriman', 'Selesai'])
-                  ->default('Proses Pembuatan');
+            $table->string('sumber_pesanan', 30)->default('Website');
+            $table->text('catatan')->nullable();
+            $table->enum('status_transaksi', ['Baru', 'Diproses', 'Pengiriman', 'Selesai', 'Dibatalkan'])
+                  ->default('Baru');
             $table->timestamps();
         });
 
