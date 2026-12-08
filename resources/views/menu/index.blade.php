@@ -3,6 +3,7 @@
 @section('title', 'Katalog Menu & Pemesanan Online')
 
 @section('content')
+{{-- Banner Hero Katalog Pelanggan --}}
 <div class="p-4 p-md-5 mb-4 rounded-4 text-white shadow-sm" style="background: linear-gradient(135deg, #134e30, #1e7c4c);">
     <div class="row align-items-center g-3">
         <div class="col-lg-8">
@@ -33,6 +34,7 @@
     </div>
 </div>
 
+{{-- Filter Kategori & Pencarian Menu --}}
 <div id="daftar-menu" class="card border-0 shadow-sm mb-4">
     <div class="card-body">
         <form method="GET" action="{{ route('menu.index') }}" class="row g-3 align-items-center">
@@ -66,6 +68,7 @@
     </div>
 </div>
 
+{{-- Daftar Kartu Menu dengan Visualisasi Foto / Placeholder Default --}}
 @if($menus->isEmpty())
     <div class="text-center py-5 bg-white rounded-3 shadow-sm">
         <i class="bi bi-cup-straw display-4 text-muted"></i>
@@ -77,7 +80,21 @@
     <div class="row g-4">
         @foreach($menus as $menu)
             <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm card-menu {{ $menu->stok <= 0 ? 'opacity-75' : '' }}">
+                <div class="card h-100 border-0 shadow-sm overflow-hidden card-menu {{ $menu->stok <= 0 ? 'opacity-75' : '' }}">
+                    {{-- Foto Menu persegi 1:1 (otomatis memakai placeholder jika tidak memakai media foto) --}}
+                    <div class="position-relative bg-light ratio ratio-1x1 overflow-hidden">
+                        <img src="{{ $menu->fotoUrl() }}"
+                             alt="{{ $menu->nama_menu }}"
+                             onerror="this.onerror=null;this.src='{{ asset('images/menu-placeholder.svg') }}';"
+                             class="w-100 h-100"
+                             style="object-fit: cover; object-position: center;">
+                        @if(!$menu->gambar)
+                            <span class="position-absolute bottom-0 end-0 m-2 badge bg-dark bg-opacity-50 fw-normal">
+                                Ilustrasi Menu
+                            </span>
+                        @endif
+                    </div>
+
                     <div class="card-body d-flex flex-column">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                             <span class="badge bg-skh-soft text-skh">{{ $menu->kategori->nama_kategori ?? '-' }}</span>
@@ -146,15 +163,23 @@
                 </div>
             </div>
 
-            <!-- Modal Detail Menu -->
+            {{-- Modal Detail Menu beserta Foto / Placeholder --}}
             <div class="modal fade" id="detailMenuModal{{ $menu->id_menu }}" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
+                    <div class="modal-content overflow-hidden">
                         <div class="modal-header">
                             <h5 class="modal-title fw-bold">{{ $menu->nama_menu }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">
+                            {{-- Preview foto persegi 1:1 pada modal detail menu --}}
+                            <div class="mx-auto mb-3 rounded overflow-hidden border bg-light" style="width: 100%; max-width: 280px; aspect-ratio: 1 / 1;">
+                                <img src="{{ $menu->fotoUrl() }}"
+                                     alt="{{ $menu->nama_menu }}"
+                                     onerror="this.onerror=null;this.src='{{ asset('images/menu-placeholder.svg') }}';"
+                                     class="w-100 h-100"
+                                     style="object-fit: cover; object-position: center;">
+                            </div>
                             <p class="mb-2"><span class="badge bg-skh-soft text-skh">{{ $menu->kategori->nama_kategori ?? '-' }}</span></p>
                             <p class="text-muted">{{ $menu->deskripsi ?: 'Minuman / olahan sari kacang hijau segar khas UMKM Sari Kacang Hijau Bendo.' }}</p>
                             <ul class="list-group list-group-flush small">

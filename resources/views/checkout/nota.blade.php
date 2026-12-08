@@ -32,7 +32,7 @@
                 <div class="row g-3 mb-4 small">
                     <div class="col-sm-6">
                         <div class="text-muted">Pelanggan</div>
-                        <div class="fw-semibold">{{ $transaksi->user->name ?? '-' }}</div>
+                        <div class="fw-semibold">{{ $transaksi->namaPembeli() }}</div>
                         <div>{{ $transaksi->user->no_hp ?? '-' }}</div>
                         @if($transaksi->alamat)
                             <div class="text-muted">{{ $transaksi->alamat }}{{ $transaksi->wilayah ? ' (' . $transaksi->wilayah . ')' : '' }}</div>

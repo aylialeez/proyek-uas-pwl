@@ -6,6 +6,9 @@ use App\Models\Kategori;
 use App\Models\Menu;
 use Illuminate\Http\Request;
 
+/**
+ * MenuController: menampilkan katalog menu online (dengan foto & placeholder) serta info stok publik.
+ */
 class MenuController extends Controller
 {
     /**

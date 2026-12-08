@@ -5,15 +5,18 @@
 @section('content')
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
     <div>
-        <h3 class="fw-bold mb-1"><i class="bi bi-receipt me-2 text-skh"></i>Laporan Transaksi & Kelola Pesanan</h3>
-        <p class="text-muted mb-0">Semua pesanan (Website, Pembeli Langsung, Chat Media Sosial, GrabFood) terpusat di sini.</p>
+        <h3 class="fw-bold mb-1"><i class="bi bi-receipt me-2 text-skh"></i>Kelola Pesanan & Riwayat Transaksi</h3>
+        <p class="text-muted mb-0">
+            Owner dapat mengubah status pesanan (4 status: Diproses, Siap Diantar, Dapat Di Pick Up, Selesai).
+            Pesanan baru masuk laporan omzet setelah berstatus <span class="badge bg-success">Selesai</span>.
+        </p>
     </div>
     <button class="btn btn-skh btn-sm" data-bs-toggle="modal" data-bs-target="#catatPesananModal">
         <i class="bi bi-plus-circle me-1"></i>Catat Pesanan Langsung / Offline
     </button>
 </div>
 
-<!-- Filter Bar -->
+{{-- Filter Bar Transaksi --}}
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-body">
         <form method="GET" action="{{ route('admin.transaksi.index') }}" class="row g-2 align-items-end">
@@ -51,12 +54,19 @@
     </div>
 </div>
 
-<!-- Summary Bar -->
-<div class="alert alert-light border shadow-sm d-flex flex-wrap justify-content-between align-items-center mb-3">
-    <div>Total Transaksi (sesuai filter): <strong>{{ $totalTransaksiFilter }}</strong></div>
-    <div>Total Omzet (non-dibatalkan): <strong class="text-skh fs-5">Rp {{ number_format($totalOmzetFilter, 0, ',', '.') }}</strong></div>
+{{-- Ringkasan Filter: hanya menghitung omzet transaksi berstatus Selesai --}}
+<div class="alert alert-light border shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        Pesanan ditampilkan: <strong>{{ $totalSemuaFilter }}</strong>
+        &middot; Berstatus Selesai: <strong class="text-success">{{ $totalTransaksiSelesai }}</strong>
+    </div>
+    <div>
+        Total Omzet (Khusus Status Selesai):
+        <strong class="text-skh fs-5">Rp {{ number_format($totalOmzetSelesai, 0, ',', '.') }}</strong>
+    </div>
 </div>
 
+{{-- Tabel Transaksi & Kontrol Ubah 4 Status --}}
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -68,7 +78,7 @@
                     <th>Kanal</th>
                     <th>Item</th>
                     <th>Total</th>
-                    <th>Ubah Status</th>
+                    <th>Ubah Status (4 Status)</th>
                     <th class="text-end">Aksi</th>
                 </tr>
             </thead>
@@ -78,7 +88,7 @@
                         <td class="fw-bold">{{ $trx->kodeNota() }}</td>
                         <td class="small">{{ $trx->tanggal->format('d/m/Y H:i') }}</td>
                         <td>
-                            <div class="fw-semibold">{{ $trx->user->name ?? '-' }}</div>
+                            <div class="fw-semibold">{{ $trx->namaPembeli() }}</div>
                             <div class="small text-muted">{{ $trx->user->no_hp ?? '' }}</div>
                         </td>
                         <td><span class="badge bg-light text-dark border">{{ $trx->sumber_pesanan }}</span></td>
@@ -89,10 +99,11 @@
                         </td>
                         <td class="fw-bold text-skh">Rp {{ number_format($trx->total_harga, 0, ',', '.') }}</td>
                         <td>
+                            {{-- Dropdown hanya menampilkan 4 status: Diproses, Siap Diantar, Dapat Di Pick Up, Selesai --}}
                             <form method="POST" action="{{ route('admin.transaksi.status', $trx->id_transaksi) }}" class="d-flex gap-1">
                                 @csrf
                                 @method('PATCH')
-                                <select name="status_transaksi" class="form-select form-select-sm" style="width: 130px;">
+                                <select name="status_transaksi" class="form-select form-select-sm" style="width: 155px;">
                                     @foreach(\App\Models\Transaksi::STATUS as $st)
                                         <option value="{{ $st }}" {{ $trx->status_transaksi === $st ? 'selected' : '' }}>{{ $st }}</option>
                                     @endforeach
@@ -133,7 +144,7 @@
     @endif
 </div>
 
-<!-- Modal Catat Pesanan Manual -->
+{{-- Modal Catat Pesanan Manual (Offline / WhatsApp / GrabFood) --}}
 <div class="modal fade" id="catatPesananModal" tabindex="-1">
     <div class="modal-dialog">
         <form method="POST" action="{{ route('admin.transaksi.store') }}" class="modal-content">
@@ -143,13 +154,20 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Pelanggan</label>
-                    <select name="user_id" class="form-select" required>
-                        @foreach($pelanggans as $p)
-                            <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->email }})</option>
-                        @endforeach
-                    </select>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Akun Pelanggan (Opsional)</label>
+                        <select name="user_id" class="form-select">
+                            <option value="">-- Pembeli Langsung / Tanpa Akun --</option>
+                            @foreach($pelanggans as $p)
+                                <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->email }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Nama Pembeli (jika tanpa akun)</label>
+                        <input type="text" name="nama_pelanggan" class="form-control" placeholder="Contoh: Pembeli Outlet">
+                    </div>
                 </div>
                 <div class="row g-3 mb-3">
                     <div class="col-md-8">

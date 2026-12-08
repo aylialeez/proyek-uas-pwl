@@ -4,11 +4,24 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Model Menu: merepresentasikan tabel menu beserta relasi kategori, detail transaksi, dan pengelolaan foto/stok.
+ */
 class Menu extends Model
 {
     protected $table = 'menu';
     protected $primaryKey = 'id_menu';
-    protected $fillable = ['nama_menu', 'harga', 'stok', 'ukuran_ml', 'deskripsi', 'id_kategori'];
+
+    // Kolom yang boleh diisi secara massal termasuk kolom 'gambar' untuk media foto menu
+    protected $fillable = [
+        'nama_menu',
+        'harga',
+        'stok',
+        'ukuran_ml',
+        'deskripsi',
+        'gambar',
+        'id_kategori',
+    ];
 
     protected $casts = [
         'harga' => 'float',
@@ -16,18 +29,36 @@ class Menu extends Model
         'ukuran_ml' => 'integer',
     ];
 
+    /**
+     * Relasi Inverse One-to-Many: setiap menu dimiliki oleh satu kategori.
+     */
     public function kategori()
     {
         return $this->belongsTo(Kategori::class, 'id_kategori', 'id_kategori');
     }
 
+    /**
+     * Relasi One-to-Many: satu menu dapat muncul di banyak baris detail_transaksi.
+     */
     public function detail()
     {
         return $this->hasMany(DetailTransaksi::class, 'id_menu', 'id_menu');
     }
 
     /**
-     * Cek apakah menu masih tersedia untuk dipesan.
+     * Mengembalikan URL foto menu dari storage publik, atau gambar placeholder jika belum ada foto.
+     */
+    public function fotoUrl(): string
+    {
+        if ($this->gambar) {
+            return asset('storage/' . $this->gambar);
+        }
+
+        return asset('images/menu-placeholder.svg');
+    }
+
+    /**
+     * Cek apakah menu masih memiliki stok yang cukup untuk dipesan.
      */
     public function isTersedia(int $jumlah = 1): bool
     {
@@ -35,7 +66,7 @@ class Menu extends Model
     }
 
     /**
-     * Kurangi stok menu secara aman saat pesanan dibuat.
+     * Mengurangi stok menu secara aman saat checkout atau pencatatan pesanan.
      */
     public function kurangiStok(int $jumlah): void
     {
@@ -47,7 +78,7 @@ class Menu extends Model
     }
 
     /**
-     * Tambah stok menu (pengisian stok admin atau pengembalian stok saat batal).
+     * Menambah stok menu (pengisian stok oleh admin).
      */
     public function tambahStok(int $jumlah): void
     {

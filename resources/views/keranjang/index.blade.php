@@ -42,9 +42,18 @@
                                 @php $menu = $item['menu']; @endphp
                                 <tr>
                                     <td>
-                                        <div class="fw-semibold">{{ $menu->nama_menu }}</div>
-                                        <div class="small text-muted">
-                                            {{ $menu->kategori->nama_kategori ?? '-' }} &middot; Stok tersedia: {{ $menu->stok }}
+                                        <div class="d-flex align-items-center gap-2">
+                                            <img src="{{ $menu->fotoUrl() }}"
+                                                 alt="{{ $menu->nama_menu }}"
+                                                 onerror="this.onerror=null;this.src='{{ asset('images/menu-placeholder.svg') }}';"
+                                                 class="rounded border"
+                                                 style="width: 48px; height: 48px; aspect-ratio: 1 / 1; object-fit: cover; object-position: center;">
+                                            <div>
+                                                <div class="fw-semibold">{{ $menu->nama_menu }}</div>
+                                                <div class="small text-muted">
+                                                    {{ $menu->kategori->nama_kategori ?? '-' }} &middot; Stok tersedia: {{ $menu->stok }}
+                                                </div>
+                                            </div>
                                         </div>
                                     </td>
                                     <td>Rp {{ number_format($menu->harga, 0, ',', '.') }}</td>

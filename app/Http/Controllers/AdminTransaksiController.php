@@ -10,10 +10,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
+/**
+ * AdminTransaksiController: mengelola daftar pesanan, pencatatan pesanan offline, dan perubahan 4 status pesanan.
+ */
 class AdminTransaksiController extends Controller
 {
     /**
-     * Menampilkan daftar laporan transaksi dengan filter status, tanggal, bulan, dan sumber pesanan.
+     * Menampilkan daftar transaksi dengan filter status, kanal pesanan, tanggal, dan bulan.
+     * Ringkasan omzet hanya menghitung transaksi yang sudah berstatus 'Selesai'.
      */
     public function index(Request $request)
     {
@@ -32,11 +36,16 @@ class AdminTransaksiController extends Controller
                 }
             });
 
-        $totalOmzetFilter = (clone $query)
-            ->where('status_transaksi', '!=', 'Dibatalkan')
+        // Aturan laporan: hanya pesanan berstatus 'Selesai' yang masuk perhitungan omzet & transaksi selesai
+        $totalOmzetSelesai = (clone $query)
+            ->where('status_transaksi', Transaksi::STATUS_SELESAI)
             ->sum('total_harga');
 
-        $totalTransaksiFilter = (clone $query)->count();
+        $totalTransaksiSelesai = (clone $query)
+            ->where('status_transaksi', Transaksi::STATUS_SELESAI)
+            ->count();
+
+        $totalSemuaFilter = (clone $query)->count();
 
         $transaksis = $query
             ->orderByDesc('tanggal')
@@ -44,6 +53,7 @@ class AdminTransaksiController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        // Daftar pelanggan yang sudah mendaftar secara real-time di website
         $pelanggans = User::where('role', 'pelanggan')->orderBy('name')->get();
         $menus = Menu::where('stok', '>', 0)->orderBy('nama_menu')->get();
 
@@ -53,29 +63,31 @@ class AdminTransaksiController extends Controller
             'sumber',
             'tanggal',
             'bulan',
-            'totalOmzetFilter',
-            'totalTransaksiFilter',
+            'totalOmzetSelesai',
+            'totalTransaksiSelesai',
+            'totalSemuaFilter',
             'pelanggans',
             'menus'
         ));
     }
 
     /**
-     * Admin mencatat pesanan langsung (offline / WhatsApp / GrabFood) ke sistem terpusat.
+     * Admin mencatat pesanan langsung (offline / WhatsApp / GrabFood) ke database uas_pwl.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id'            => ['required', 'exists:users,id'],
-            'id_menu'            => ['required', 'exists:menu,id_menu'],
-            'jumlah'             => ['required', 'integer', 'min:1'],
-            'sumber_pesanan'     => ['required', Rule::in(Transaksi::SUMBER)],
+            'user_id' => ['nullable', 'exists:users,id'],
+            'nama_pelanggan' => ['nullable', 'string', 'max:100'],
+            'id_menu' => ['required', 'exists:menu,id_menu'],
+            'jumlah' => ['required', 'integer', 'min:1'],
+            'sumber_pesanan' => ['required', Rule::in(Transaksi::SUMBER)],
             'metode_pengambilan' => ['required', Rule::in(Transaksi::METODE_PENGAMBILAN)],
-            'metode_pembayaran'  => ['required', Rule::in(Transaksi::METODE_PEMBAYARAN)],
-            'wilayah'            => ['nullable', Rule::in(array_keys(Transaksi::ONGKIR))],
-            'alamat'             => ['nullable', 'string', 'max:500'],
-            'catatan'            => ['nullable', 'string', 'max:500'],
-            'status_transaksi'   => ['required', Rule::in(Transaksi::STATUS)],
+            'metode_pembayaran' => ['required', Rule::in(Transaksi::METODE_PEMBAYARAN)],
+            'wilayah' => ['nullable', Rule::in(array_keys(Transaksi::ONGKIR))],
+            'alamat' => ['nullable', 'string', 'max:500'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+            'status_transaksi' => ['required', Rule::in(Transaksi::STATUS)],
         ]);
 
         try {
@@ -83,33 +95,36 @@ class AdminTransaksiController extends Controller
                 $menu = Menu::lockForUpdate()->findOrFail($validated['id_menu']);
                 $jumlah = (int) $validated['jumlah'];
 
-                if ($validated['status_transaksi'] !== 'Dibatalkan') {
-                    $menu->kurangiStok($jumlah);
-                }
+                // Kurangi stok menu sesuai jumlah pesanan
+                $menu->kurangiStok($jumlah);
 
                 $ongkir = Transaksi::hitungOngkir($validated['metode_pengambilan'], $validated['wilayah'] ?? null);
                 $subtotal = $menu->harga * $jumlah;
 
+                $user = ! empty($validated['user_id']) ? User::find($validated['user_id']) : null;
+                $namaPelanggan = $user?->name ?? (trim((string) ($validated['nama_pelanggan'] ?? '')) ?: 'Pembeli Langsung');
+
                 $transaksi = Transaksi::create([
-                    'user_id'            => $validated['user_id'],
-                    'tanggal'            => now(),
+                    'user_id' => $user?->id,
+                    'nama_pelanggan' => $namaPelanggan,
+                    'tanggal' => now(),
                     'metode_pengambilan' => $validated['metode_pengambilan'],
-                    'metode_pembayaran'  => $validated['metode_pembayaran'],
-                    'alamat'             => ($validated['alamat'] ?? null) ?: 'Ambil di Tempat (Outlet Bendo)',
-                    'wilayah'            => $validated['metode_pengambilan'] === 'Pesan Antar' ? ($validated['wilayah'] ?? null) : null,
-                    'ongkir'             => $ongkir,
-                    'total_harga'        => $subtotal + $ongkir,
-                    'sumber_pesanan'     => $validated['sumber_pesanan'],
-                    'catatan'            => $validated['catatan'] ?? null,
-                    'status_transaksi'   => $validated['status_transaksi'],
+                    'metode_pembayaran' => $validated['metode_pembayaran'],
+                    'alamat' => ($validated['alamat'] ?? null) ?: 'Ambil di Tempat (Outlet Bendo)',
+                    'wilayah' => $validated['metode_pengambilan'] === 'Pesan Antar' ? ($validated['wilayah'] ?? null) : null,
+                    'ongkir' => $ongkir,
+                    'total_harga' => $subtotal + $ongkir,
+                    'sumber_pesanan' => $validated['sumber_pesanan'],
+                    'catatan' => $validated['catatan'] ?? null,
+                    'status_transaksi' => $validated['status_transaksi'],
                 ]);
 
                 DetailTransaksi::create([
                     'id_transaksi' => $transaksi->id_transaksi,
-                    'id_menu'      => $menu->id_menu,
-                    'jumlah'       => $jumlah,
-                    'harga'        => $menu->harga,
-                    'subtotal'     => $subtotal,
+                    'id_menu' => $menu->id_menu,
+                    'jumlah' => $jumlah,
+                    'harga' => $menu->harga,
+                    'subtotal' => $subtotal,
                 ]);
 
                 return $transaksi;
@@ -120,9 +135,12 @@ class AdminTransaksiController extends Controller
 
         return redirect()
             ->route('admin.transaksi.show', $transaksi->id_transaksi)
-            ->with('success', 'Pesanan berhasil dicatat ke laporan transaksi.');
+            ->with('success', 'Pesanan berhasil dicatat ke database.');
     }
 
+    /**
+     * Menampilkan detail item transaksi dan kontrol perubahan status.
+     */
     public function show(Transaksi $transaksi)
     {
         $transaksi->load(['user', 'detail.menu.kategori']);
@@ -130,58 +148,39 @@ class AdminTransaksiController extends Controller
         return view('admin.transaksi.show', compact('transaksi'));
     }
 
+    /**
+     * Mengubah status pesanan (hanya 4 pilihan status: Diproses, Siap Diantar, Dapat Di Pick Up, Selesai).
+     */
     public function updateStatus(Request $request, Transaksi $transaksi)
     {
         $validated = $request->validate([
             'status_transaksi' => ['required', Rule::in(Transaksi::STATUS)],
         ]);
 
-        $statusLama = $transaksi->status_transaksi;
         $statusBaru = $validated['status_transaksi'];
 
-        if ($statusLama === $statusBaru) {
+        if ($transaksi->status_transaksi === $statusBaru) {
             return back()->with('success', 'Status transaksi tidak berubah.');
         }
 
-        try {
-            DB::transaction(function () use ($transaksi, $statusLama, $statusBaru) {
-                $transaksi->load('detail');
+        $transaksi->update(['status_transaksi' => $statusBaru]);
 
-                // Jika dibatalkan dari status aktif -> kembalikan stok
-                if ($statusLama !== 'Dibatalkan' && $statusBaru === 'Dibatalkan') {
-                    foreach ($transaksi->detail as $detail) {
-                        $menu = Menu::lockForUpdate()->find($detail->id_menu);
-                        if ($menu) {
-                            $menu->tambahStok($detail->jumlah);
-                        }
-                    }
-                }
+        $infoLaporan = $statusBaru === Transaksi::STATUS_SELESAI
+            ? ' Transaksi kini dihitung masuk ke laporan keuangan dan grafik.'
+            : '';
 
-                // Jika diaktifkan lagi dari Dibatalkan -> kurangi stok lagi dengan pengecekan
-                if ($statusLama === 'Dibatalkan' && $statusBaru !== 'Dibatalkan') {
-                    foreach ($transaksi->detail as $detail) {
-                        $menu = Menu::lockForUpdate()->find($detail->id_menu);
-                        if ($menu) {
-                            $menu->kurangiStok($detail->jumlah);
-                        }
-                    }
-                }
-
-                $transaksi->update(['status_transaksi' => $statusBaru]);
-            });
-        } catch (\RuntimeException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-
-        return back()->with('success', "Status transaksi {$transaksi->kodeNota()} diubah menjadi {$statusBaru}.");
+        return back()->with('success', "Status transaksi {$transaksi->kodeNota()} diubah menjadi {$statusBaru}.{$infoLaporan}");
     }
 
+    /**
+     * Menghapus transaksi dari database (mengembalikan stok jika status belum Selesai).
+     */
     public function destroy(Transaksi $transaksi)
     {
         DB::transaction(function () use ($transaksi) {
             $transaksi->load('detail');
 
-            if ($transaksi->status_transaksi !== 'Dibatalkan') {
+            if ($transaksi->status_transaksi !== Transaksi::STATUS_SELESAI) {
                 foreach ($transaksi->detail as $detail) {
                     $menu = Menu::lockForUpdate()->find($detail->id_menu);
                     if ($menu) {

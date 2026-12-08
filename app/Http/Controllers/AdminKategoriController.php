@@ -6,6 +6,9 @@ use App\Models\Kategori;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/**
+ * AdminKategoriController: mengelola CRUD data kategori menu oleh Owner/Admin.
+ */
 class AdminKategoriController extends Controller
 {
     public function index()

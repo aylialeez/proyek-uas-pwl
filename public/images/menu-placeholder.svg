@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e8f5ee"/>
+      <stop offset="100%" stop-color="#d1ebd9"/>
+    </linearGradient>
+  </defs>
+  <rect width="500" height="500" fill="url(#bg)"/>
+  <circle cx="250" cy="215" r="95" fill="#1b6b42" opacity="0.12"/>
+  <path d="M205 190 h90 l-11 94 a12 12 0 0 1 -12 10 h-44 a12 12 0 0 1 -12 -10 z" fill="#1b6b42" opacity="0.85"/>
+  <rect x="196" y="176" width="108" height="16" rx="8" fill="#134e30"/>
+  <path d="M264 134 l16 42" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="230" cy="226" r="10" fill="#a7f3d0" opacity="0.7"/>
+  <circle cx="256" cy="246" r="8" fill="#a7f3d0" opacity="0.6"/>
+  <text x="250" y="352" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#134e30">
+    Sari Kacang Hijau Bendo
+  </text>
+  <text x="250" y="382" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#3f6e54">
+    Foto Menu Belum Tersedia
+  </text>
+</svg>

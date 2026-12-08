@@ -8,7 +8,8 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white fw-bold py-3">Edit Menu: {{ $menu->nama_menu }}</div>
             <div class="card-body">
-                <form method="POST" action="{{ route('admin.menu.update', $menu->id_menu) }}">
+                {{-- Form edit menu wajib enctype="multipart/form-data" untuk upload/ganti foto --}}
+                <form method="POST" action="{{ route('admin.menu.update', $menu->id_menu) }}" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
                     <div class="mb-3">
@@ -39,6 +40,42 @@
                             <input type="number" name="ukuran_ml" class="form-control" min="1" value="{{ old('ukuran_ml', $menu->ukuran_ml) }}">
                         </div>
                     </div>
+
+                    {{-- Bagian Pengelolaan Media / Foto Menu: tampilkan foto saat ini, ganti foto, atau hapus foto --}}
+                    <div class="mb-3 p-3 rounded border bg-light">
+                        <label class="form-label fw-semibold d-block">Foto Menu Saat Ini</label>
+                        <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3 mb-3">
+                            {{-- Preview foto menu rasio persegi 1:1 --}}
+                            <img src="{{ $menu->fotoUrl() }}"
+                                 alt="{{ $menu->nama_menu }}"
+                                 onerror="this.onerror=null;this.src='{{ asset('images/menu-placeholder.svg') }}';"
+                                 class="rounded border bg-white"
+                                 style="width: 120px; height: 120px; aspect-ratio: 1 / 1; object-fit: cover; object-position: center;">
+                            <div class="small">
+                                @if($menu->gambar)
+                                    <span class="badge bg-success mb-1">Menggunakan Foto Sendiri</span>
+                                    <div class="text-muted">Unggah file baru di bawah untuk <strong>mengganti foto</strong>, atau centang opsi hapus foto.</div>
+                                @else
+                                    <span class="badge bg-secondary mb-1">Belum Menggunakan Foto (Placeholder Default)</span>
+                                    <div class="text-muted">Unggah file gambar di bawah jika ingin menambahkan foto menu.</div>
+                                @endif
+                            </div>
+                        </div>
+
+                        <label for="gambar" class="form-label small fw-semibold">Ganti / Unggah Foto Baru (Opsional)</label>
+                        <input type="file" name="gambar" id="gambar" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp">
+                        <div class="form-text">Format JPG, PNG, atau WEBP maksimal 2 MB.</div>
+
+                        @if($menu->gambar)
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" name="hapus_gambar" value="1" id="hapus_gambar">
+                                <label class="form-check-label small text-danger fw-semibold" for="hapus_gambar">
+                                    Hapus foto saat ini (tanpa menggunakan media / pakai placeholder default)
+                                </label>
+                            </div>
+                        @endif
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Deskripsi / Detail Menu</label>
                         <textarea name="deskripsi" rows="3" class="form-control">{{ old('deskripsi', $menu->deskripsi) }}</textarea>

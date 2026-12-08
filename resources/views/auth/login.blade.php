@@ -46,16 +46,10 @@
                 </form>
 
                 <hr class="my-4">
-                <p class="text-center small mb-3">
+                <p class="text-center small mb-0">
                     Belum punya akun pelanggan?
                     <a href="{{ route('register') }}" class="text-skh fw-semibold text-decoration-none">Registrasi Akun Baru</a>
                 </p>
-
-                <div class="bg-skh-soft rounded p-3 small">
-                    <div class="fw-semibold text-skh mb-1"><i class="bi bi-info-circle me-1"></i>Akun Demo Pengujian:</div>
-                    <div><strong>Admin:</strong> <code>admin@kacanghijau.test</code> / <code>admin123</code></div>
-                    <div><strong>Pelanggan:</strong> <code>pelanggan@kacanghijau.test</code> / <code>pelanggan123</code></div>
-                </div>
             </div>
         </div>
     </div>

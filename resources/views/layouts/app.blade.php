@@ -1,3 +1,4 @@
+{{-- Master Template Aplikasi (mengikuti pola Blade Layout + Bootstrap 5 pada Praktikum 5 & 10) --}}
 <!DOCTYPE html>
 <html lang="id">
 <head>

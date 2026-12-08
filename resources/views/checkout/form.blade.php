@@ -28,10 +28,17 @@
                         @php $menu = $item['menu']; @endphp
                         <input type="hidden" name="items[{{ $idx }}][id_menu]" value="{{ $menu->id_menu }}">
                         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 py-2 {{ !$loop->last ? 'border-bottom' : '' }}">
-                            <div>
-                                <div class="fw-semibold">{{ $menu->nama_menu }}</div>
-                                <div class="small text-muted">
-                                    Rp {{ number_format($menu->harga, 0, ',', '.') }} &middot; Stok tersedia: {{ $menu->stok }}
+                            <div class="d-flex align-items-center gap-2">
+                                <img src="{{ $menu->fotoUrl() }}"
+                                     alt="{{ $menu->nama_menu }}"
+                                     onerror="this.onerror=null;this.src='{{ asset('images/menu-placeholder.svg') }}';"
+                                     class="rounded border"
+                                     style="width: 48px; height: 48px; aspect-ratio: 1 / 1; object-fit: cover; object-position: center;">
+                                <div>
+                                    <div class="fw-semibold">{{ $menu->nama_menu }}</div>
+                                    <div class="small text-muted">
+                                        Rp {{ number_format($menu->harga, 0, ',', '.') }} &middot; Stok tersedia: {{ $menu->stok }}
+                                    </div>
                                 </div>
                             </div>
                             <div class="d-flex align-items-center gap-2">
@@ -151,6 +158,7 @@
 @endsection
 
 @push('scripts')
+{{-- JavaScript untuk menghitung subtotal, ongkir, dan total bayar secara real-time saat Check Out --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const metodeSelect = document.getElementById('metode_pengambilan');
@@ -158,8 +166,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const deliveryFields = document.getElementById('deliveryFields');
     const qtyInputs = document.querySelectorAll('.qty-input');
 
+    // Format angka menjadi mata uang Rupiah
     const formatRupiah = (angka) => 'Rp ' + Math.round(angka).toLocaleString('id-ID');
 
+    // Hitung ulang ringkasan harga setiap kali jumlah atau metode pengiriman berubah
     function updateSummary() {
         let subtotal = 0;
         qtyInputs.forEach(input => {

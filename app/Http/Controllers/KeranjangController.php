@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Menu;
 use Illuminate\Http\Request;
 
+/**
+ * KeranjangController: mengelola keranjang belanja sementara pelanggan menggunakan session Laravel.
+ */
 class KeranjangController extends Controller
 {
     /**

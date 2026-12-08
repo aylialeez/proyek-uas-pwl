@@ -64,7 +64,7 @@
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-white fw-bold py-3">Informasi Pelanggan & Pengiriman</div>
             <div class="card-body small">
-                <p class="mb-2"><strong>Pelanggan:</strong> {{ $transaksi->user->name ?? '-' }}</p>
+                <p class="mb-2"><strong>Pelanggan:</strong> {{ $transaksi->namaPembeli() }}</p>
                 <p class="mb-2"><strong>No. HP:</strong> {{ $transaksi->user->no_hp ?? '-' }}</p>
                 <p class="mb-2"><strong>Email:</strong> {{ $transaksi->user->email ?? '-' }}</p>
                 <p class="mb-2"><strong>Kanal Pesanan:</strong> {{ $transaksi->sumber_pesanan }}</p>

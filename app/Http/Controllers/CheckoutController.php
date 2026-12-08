@@ -9,10 +9,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
+/**
+ * CheckoutController: menangani alur pemesanan pelanggan hingga penyimpanan ke database uas_pwl & nota.
+ */
 class CheckoutController extends Controller
 {
     /**
-     * Halaman Check Out dari keranjang belanja.
+     * Menampilkan halaman Check Out dari daftar menu di session keranjang.
      */
     public function keranjang(Request $request)
     {
@@ -34,8 +37,8 @@ class CheckoutController extends Controller
             $lineSubtotal = $menu->harga * $jumlah;
             $subtotal += $lineSubtotal;
             $items[] = [
-                'menu'     => $menu,
-                'jumlah'   => $jumlah,
+                'menu' => $menu,
+                'jumlah' => $jumlah,
                 'subtotal' => $lineSubtotal,
             ];
         }
@@ -51,7 +54,7 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Halaman Check Out langsung untuk 1 menu terpilih.
+     * Menampilkan halaman Check Out langsung untuk 1 menu terpilih dari katalog.
      */
     public function pilih(Request $request, int $id_menu)
     {
@@ -63,8 +66,8 @@ class CheckoutController extends Controller
 
         $items = [
             [
-                'menu'     => $menu,
-                'jumlah'   => 1,
+                'menu' => $menu,
+                'jumlah' => 1,
                 'subtotal' => $menu->harga,
             ],
         ];
@@ -76,57 +79,59 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Proses Check Out: validasi data pesanan, kurangi stok otomatis, simpan transaksi & detail, tampilkan nota.
+     * Memproses Check Out: validasi input, kurangi stok, simpan transaksi & detail_transaksi dalam DB::transaction.
      */
     public function simpan(Request $request)
     {
         $validated = $request->validate([
-            'items'              => ['required', 'array', 'min:1'],
-            'items.*.id_menu'    => ['required', 'integer', 'exists:menu,id_menu'],
-            'items.*.jumlah'     => ['required', 'integer', 'min:1'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id_menu' => ['required', 'integer', 'exists:menu,id_menu'],
+            'items.*.jumlah' => ['required', 'integer', 'min:1'],
             'metode_pengambilan' => ['required', Rule::in(Transaksi::METODE_PENGAMBILAN)],
-            'metode_pembayaran'  => ['required', Rule::in(Transaksi::METODE_PEMBAYARAN)],
-            'wilayah'            => [
+            'metode_pembayaran' => ['required', Rule::in(Transaksi::METODE_PEMBAYARAN)],
+            'wilayah' => [
                 Rule::requiredIf(fn () => $request->input('metode_pengambilan') === 'Pesan Antar'),
                 'nullable',
                 Rule::in(array_keys(Transaksi::ONGKIR)),
             ],
-            'alamat'             => [
+            'alamat' => [
                 Rule::requiredIf(fn () => $request->input('metode_pengambilan') === 'Pesan Antar'),
                 'nullable',
                 'string',
                 'max:500',
             ],
-            'no_hp'              => ['required', 'string', 'max:20'],
-            'catatan'            => ['nullable', 'string', 'max:500'],
-            'mode'               => ['nullable', 'string'],
+            'no_hp' => ['required', 'string', 'max:20'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+            'mode' => ['nullable', 'string'],
         ], [
-            'items.required'              => 'Pilih minimal satu menu untuk dipesan.',
+            'items.required' => 'Pilih minimal satu menu untuk dipesan.',
             'metode_pengambilan.required' => 'Pilih metode pengambilan pesanan.',
-            'metode_pembayaran.required'  => 'Pilih metode pembayaran.',
-            'wilayah.required'            => 'Pilih wilayah pengiriman untuk Pesan Antar.',
-            'alamat.required'             => 'Isi alamat lengkap pengiriman untuk Pesan Antar.',
-            'no_hp.required'              => 'Nomor HP wajib diisi agar pesanan dapat dikonfirmasi.',
+            'metode_pembayaran.required' => 'Pilih metode pembayaran.',
+            'wilayah.required' => 'Pilih wilayah pengiriman untuk Pesan Antar.',
+            'alamat.required' => 'Isi alamat lengkap pengiriman untuk Pesan Antar.',
+            'no_hp.required' => 'Nomor HP wajib diisi agar pesanan dapat dikonfirmasi.',
         ]);
 
         $user = $request->user();
         $metodePengambilan = $validated['metode_pengambilan'];
         $wilayah = $metodePengambilan === 'Pesan Antar' ? ($validated['wilayah'] ?? null) : null;
-        $alamat = $metodePengambilan === 'Pesan Antar' ? ($validated['alamat'] ?? null) : ($user->alamat ?? 'Ambil di Tempat (Outlet Bendo)');
+        $alamat = $metodePengambilan === 'Pesan Antar' ? ($validated['alamat'] ?? null) : ($user->alamat ?: 'Ambil di Tempat (Outlet Bendo)');
         $ongkir = Transaksi::hitungOngkir($metodePengambilan, $wilayah);
 
         try {
+            // DB::transaction menjamin penyimpanan transaksi, detail item, dan pengurangan stok berjalan atomik
             $transaksi = DB::transaction(function () use ($validated, $user, $metodePengambilan, $wilayah, $alamat, $ongkir) {
                 $subtotalMenu = 0;
                 $detailSiap = [];
 
-                // Agregasi jumlah per id_menu agar aman jika ada duplikat baris
+                // Gabungkan jumlah jika terdapat id_menu yang sama
                 $gabungItems = [];
                 foreach ($validated['items'] as $row) {
                     $idMenu = (int) $row['id_menu'];
                     $gabungItems[$idMenu] = ($gabungItems[$idMenu] ?? 0) + (int) $row['jumlah'];
                 }
 
+                // Kunci baris menu (lockForUpdate) untuk mencegah stok minus saat transaksi bersamaan
                 $menus = Menu::whereIn('id_menu', array_keys($gabungItems))
                     ->lockForUpdate()
                     ->get()
@@ -140,43 +145,46 @@ class CheckoutController extends Controller
                         throw new \RuntimeException("Stok {$nama} tidak mencukupi (tersisa {$sisa}).");
                     }
 
-                    // Kurangi stok secara otomatis
+                    // Kurangi stok menu otomatis sesuai jumlah pesanan
                     $menu->kurangiStok($jumlah);
 
                     $subtotal = $menu->harga * $jumlah;
                     $subtotalMenu += $subtotal;
 
                     $detailSiap[] = [
-                        'id_menu'  => $menu->id_menu,
-                        'jumlah'   => $jumlah,
-                        'harga'    => $menu->harga,
+                        'id_menu' => $menu->id_menu,
+                        'jumlah' => $jumlah,
+                        'harga' => $menu->harga,
                         'subtotal' => $subtotal,
                     ];
                 }
 
+                // Simpan data header transaksi dengan status awal 'Diproses'
                 $transaksi = Transaksi::create([
-                    'user_id'            => $user->id,
-                    'tanggal'            => now(),
+                    'user_id' => $user->id,
+                    'nama_pelanggan' => $user->name,
+                    'tanggal' => now(),
                     'metode_pengambilan' => $metodePengambilan,
-                    'metode_pembayaran'  => $validated['metode_pembayaran'],
-                    'alamat'             => $alamat,
-                    'wilayah'            => $wilayah,
-                    'ongkir'             => $ongkir,
-                    'total_harga'        => $subtotalMenu + $ongkir,
-                    'sumber_pesanan'     => 'Website',
-                    'catatan'            => $validated['catatan'] ?? null,
-                    'status_transaksi'   => 'Baru',
+                    'metode_pembayaran' => $validated['metode_pembayaran'],
+                    'alamat' => $alamat,
+                    'wilayah' => $wilayah,
+                    'ongkir' => $ongkir,
+                    'total_harga' => $subtotalMenu + $ongkir,
+                    'sumber_pesanan' => 'Website',
+                    'catatan' => $validated['catatan'] ?? null,
+                    'status_transaksi' => Transaksi::STATUS_DIPROSES,
                 ]);
 
+                // Simpan seluruh rincian menu yang dipesan ke tabel detail_transaksi
                 foreach ($detailSiap as $detail) {
                     $detail['id_transaksi'] = $transaksi->id_transaksi;
                     DetailTransaksi::create($detail);
                 }
 
-                // Simpan kontak & alamat terbaru ke data pelanggan milik UMKM
+                // Perbarui data kontak/alamat terbaru milik pelanggan
                 $user->update([
-                    'no_hp'   => $validated['no_hp'],
-                    'alamat'  => $metodePengambilan === 'Pesan Antar' ? $alamat : $user->alamat,
+                    'no_hp' => $validated['no_hp'],
+                    'alamat' => $metodePengambilan === 'Pesan Antar' ? $alamat : $user->alamat,
                     'wilayah' => $wilayah ?? $user->wilayah,
                 ]);
 
@@ -186,17 +194,18 @@ class CheckoutController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
+        // Kosongkan session keranjang jika checkout berasal dari keranjang
         if (($validated['mode'] ?? '') === 'keranjang') {
             session()->forget('keranjang');
         }
 
         return redirect()
             ->route('nota', $transaksi->id_transaksi)
-            ->with('success', 'Pesanan berhasil dibuat! Stok menu otomatis diperbarui.');
+            ->with('success', 'Pesanan berhasil dibuat dan sedang Diproses! Stok menu otomatis diperbarui.');
     }
 
     /**
-     * Menampilkan Nota Pesan untuk pelanggan (atau admin).
+     * Menampilkan halaman Nota Pesan resmi untuk pelanggan pemilik transaksi atau admin.
      */
     public function nota(Request $request, int $id_transaksi)
     {
@@ -222,34 +231,5 @@ class CheckoutController extends Controller
             ->paginate(10);
 
         return view('checkout.riwayat', compact('transaksis'));
-    }
-
-    /**
-     * Pelanggan membatalkan pesanan yang masih berstatus 'Baru' dan mengembalikan stok.
-     */
-    public function batal(Request $request, int $id_transaksi)
-    {
-        $transaksi = Transaksi::with('detail')->findOrFail($id_transaksi);
-
-        if ($transaksi->user_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        if ($transaksi->status_transaksi !== 'Baru') {
-            return back()->with('error', 'Pesanan yang sudah diproses tidak dapat dibatalkan.');
-        }
-
-        DB::transaction(function () use ($transaksi) {
-            foreach ($transaksi->detail as $detail) {
-                $menu = Menu::lockForUpdate()->find($detail->id_menu);
-                if ($menu) {
-                    $menu->tambahStok($detail->jumlah);
-                }
-            }
-
-            $transaksi->update(['status_transaksi' => 'Dibatalkan']);
-        });
-
-        return back()->with('success', 'Pesanan dibatalkan dan stok menu telah dikembalikan.');
     }
 }

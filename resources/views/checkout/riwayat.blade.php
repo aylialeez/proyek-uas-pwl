@@ -46,19 +46,9 @@
                             <span class="badge {{ $trx->badgeClass() }}">{{ $trx->status_transaksi }}</span>
                         </td>
                         <td class="text-end">
-                            <div class="d-inline-flex gap-1">
-                                <a href="{{ route('nota', $trx->id_transaksi) }}" class="btn btn-sm btn-outline-skh">
-                                    <i class="bi bi-receipt me-1"></i>Nota
-                                </a>
-                                @if($trx->status_transaksi === 'Baru')
-                                    <form method="POST" action="{{ route('pelanggan.batal', $trx->id_transaksi) }}"
-                                          onsubmit="return confirm('Batalkan pesanan {{ $trx->kodeNota() }}?')">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Batalkan</button>
-                                    </form>
-                                @endif
-                            </div>
+                            <a href="{{ route('nota', $trx->id_transaksi) }}" class="btn btn-sm btn-outline-skh">
+                                <i class="bi bi-receipt me-1"></i>Nota
+                            </a>
                         </td>
                     </tr>
                 @empty

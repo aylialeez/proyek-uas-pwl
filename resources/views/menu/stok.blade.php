@@ -19,6 +19,7 @@
             <thead class="table-light">
                 <tr>
                     <th>#</th>
+                    <th>Foto</th>
                     <th>Nama Menu</th>
                     <th>Kategori</th>
                     <th>Ukuran</th>
@@ -31,6 +32,13 @@
                 @forelse($menus as $i => $menu)
                     <tr>
                         <td>{{ $i + 1 }}</td>
+                        <td>
+                            <img src="{{ $menu->fotoUrl() }}"
+                                 alt="{{ $menu->nama_menu }}"
+                                 onerror="this.onerror=null;this.src='{{ asset('images/menu-placeholder.svg') }}';"
+                                 class="rounded border"
+                                 style="width: 48px; height: 48px; aspect-ratio: 1 / 1; object-fit: cover; object-position: center;">
+                        </td>
                         <td class="fw-semibold">{{ $menu->nama_menu }}</td>
                         <td><span class="badge bg-skh-soft text-skh">{{ $menu->kategori->nama_kategori ?? '-' }}</span></td>
                         <td>{{ $menu->ukuran_ml ? $menu->ukuran_ml . ' ml' : '1 Porsi' }}</td>
@@ -48,7 +56,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center py-4 text-muted">Belum ada data menu.</td>
+                        <td colspan="8" class="text-center py-4 text-muted">Belum ada data menu.</td>
                     </tr>
                 @endforelse
             </tbody>

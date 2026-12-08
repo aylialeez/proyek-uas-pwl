@@ -45,6 +45,7 @@ class CreateNewUser implements CreatesNewUsers
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ])->validate();
 
+        // Simpan pelanggan baru secara real-time ke tabel users dengan role default 'pelanggan'
         return User::create([
             'name' => $input['name'],
             'email' => $input['email'],
