@@ -18,14 +18,67 @@ class KacangHijauAppTest extends TestCase
 
     public function test_seeder_membuat_2_admin_tanpa_pelanggan_dummy_dan_mengisi_transaksi_selesai(): void
     {
+        // Simulasikan kondisi repo lama: menu typo/lama, menu duplikat, dan menu ekstra tidak resmi
+        $katMinuman = Kategori::create(['nama_kategori' => 'Minuman Sari Kacang Ijo']);
+        Menu::create([
+            'nama_menu' => 'Sari Kacang Ijo Sea Salt',
+            'harga' => 10000,
+            'stok' => 10,
+            'ukuran_ml' => 350,
+            'id_kategori' => $katMinuman->id_kategori,
+        ]);
+        Menu::create([
+            'nama_menu' => 'Sari Kacang Ijo Jahe Merah',
+            'harga' => 11000,
+            'stok' => 0,
+            'ukuran_ml' => 350,
+            'id_kategori' => $katMinuman->id_kategori,
+        ]);
+
         $this->seed(DatabaseSeeder::class);
         $jumlahTransaksiAwal = Transaksi::count();
-        // Jalankan ulang untuk memastikan tidak terjadi duplikasi akun owner/admin maupun transaksi dummy
+        // Jalankan ulang untuk memastikan tidak terjadi duplikasi akun owner/admin, menu, maupun transaksi dummy
         $this->seed(DatabaseSeeder::class);
 
         $this->assertEquals(2, User::where('role', 'admin')->count());
         $this->assertEquals(0, User::where('role', 'pelanggan')->count());
+        $this->assertEquals(5, Menu::count());
+        $this->assertEquals(8, $jumlahTransaksiAwal);
         $this->assertEquals($jumlahTransaksiAwal, Transaksi::count());
+
+        // Pastikan daftar 5 menu resmi sesuai harga, ukuran, kategori, dan path foto Git
+        $this->assertDatabaseHas('menu', [
+            'nama_menu' => 'Sari Kacang Ijo Original',
+            'harga' => 10000,
+            'ukuran_ml' => 350,
+            'gambar' => 'menu/sari-kacang-ijo-original.jpg',
+        ]);
+        $this->assertDatabaseHas('menu', [
+            'nama_menu' => 'Sari Kacang Ijo Sea Salt Caramel',
+            'harga' => 14000,
+            'ukuran_ml' => 350,
+            'gambar' => 'menu/sari-kacang-ijo-sea-salt-caramel.jpg',
+        ]);
+        $this->assertDatabaseHas('menu', [
+            'nama_menu' => 'Sari Kacang Ijo Cream Cheese',
+            'harga' => 14000,
+            'ukuran_ml' => 350,
+            'gambar' => 'menu/sari-kacang-ijo-cream-cheese.jpg',
+        ]);
+        $this->assertDatabaseHas('menu', [
+            'nama_menu' => 'Sari Kacang Ijo Milk Coffee',
+            'harga' => 12000,
+            'ukuran_ml' => 350,
+            'gambar' => 'menu/sari-kacang-ijo-milk-coffee.jpg',
+        ]);
+        $this->assertDatabaseHas('menu', [
+            'nama_menu' => 'Bubur Sumsum Sari Kacang Ijo Original',
+            'harga' => 10000,
+            'ukuran_ml' => 450,
+            'gambar' => 'menu/bubur-sumsum-sari-kacang-ijo-original.jpg',
+        ]);
+        $this->assertDatabaseMissing('menu', ['nama_menu' => 'Sari Kacang Ijo Sea Salt']);
+        $this->assertDatabaseMissing('menu', ['nama_menu' => 'Sari Kacang Ijo Jahe Merah']);
 
         // Pastikan halaman login tidak menampilkan kredensial owner/admin
         $this->get('/login')
@@ -37,15 +90,34 @@ class KacangHijauAppTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'admin@kacanghijau.test', 'role' => 'admin']);
         $this->assertDatabaseHas('users', ['email' => 'owner2@kacanghijau.test', 'role' => 'admin']);
 
-        // Pastikan ada data transaksi Selesai agar grafik batang & laporan keuangan langsung muncul
-        $this->assertGreaterThanOrEqual(5, Transaksi::where('status_transaksi', Transaksi::STATUS_SELESAI)->count());
+        // Pastikan total transaksi Selesai = 7 nota dan Total Omzet = Rp 436.000
+        $this->assertEquals(7, Transaksi::where('status_transaksi', Transaksi::STATUS_SELESAI)->count());
+        $this->assertEquals(1, Transaksi::where('status_transaksi', Transaksi::STATUS_DIPROSES)->count());
+
+        $expectedTotals = [
+            1 => [60000, Transaksi::STATUS_SELESAI],
+            2 => [70000, Transaksi::STATUS_SELESAI],
+            3 => [66000, Transaksi::STATUS_SELESAI],
+            4 => [78000, Transaksi::STATUS_SELESAI],
+            5 => [100000, Transaksi::STATUS_SELESAI],
+            6 => [52000, Transaksi::STATUS_SELESAI],
+            7 => [28000, Transaksi::STATUS_DIPROSES],
+            8 => [10000, Transaksi::STATUS_SELESAI],
+        ];
+        foreach ($expectedTotals as $id => [$total, $status]) {
+            $trx = Transaksi::findOrFail($id);
+            $this->assertEquals($total, $trx->total_harga);
+            $this->assertEquals($status, $trx->status_transaksi);
+        }
 
         $admin = User::where('email', 'admin@kacanghijau.test')->firstOrFail();
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
+            ->assertViewHas('totalTransaksi', 7)
+            ->assertViewHas('totalPendapatan', 436000)
             ->assertSee('grafikPenjualan')
-            ->assertSee('Status Selesai');
+            ->assertSee('436.000');
     }
 
     public function test_katalog_menu_dan_placeholder_foto_dapat_diakses_publik(): void
@@ -164,6 +236,63 @@ class KacangHijauAppTest extends TestCase
             ->assertOk()
             ->assertSee($transaksi->kodeNota())
             ->assertSee('Diproses');
+    }
+
+    public function test_pelanggan_baru_setelah_seed_bisa_login_dan_pesan_berulang_tanpa_bentrok(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        // Pelanggan baru mendaftar real-time -> otomatis role pelanggan
+        $this->post('/register', [
+            'name' => 'Siti Pelanggan',
+            'email' => 'siti@pelanggan.test',
+            'no_hp' => '081999888777',
+            'wilayah' => 'Kota Blitar',
+            'alamat' => 'Jl. Melati No. 5',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect('/');
+
+        // Logout lalu login ulang untuk memastikan autentikasi pelanggan berjalan normal
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => 'siti@pelanggan.test',
+            'password' => 'rahasia123',
+        ])->assertRedirect('/');
+
+        $user = User::where('email', 'siti@pelanggan.test')->firstOrFail();
+        $this->assertEquals('pelanggan', $user->role);
+
+        $original = Menu::where('nama_menu', 'Sari Kacang Ijo Original')->firstOrFail();
+        $bubur = Menu::where('nama_menu', 'Bubur Sumsum Sari Kacang Ijo Original')->firstOrFail();
+
+        // Pesanan ke-1 oleh pelanggan baru
+        $this->post(route('checkout.simpan'), [
+            'mode' => 'langsung',
+            'metode_pengambilan' => 'Ambil di Tempat',
+            'metode_pembayaran' => 'QRIS',
+            'no_hp' => '081999888777',
+            'items' => [['id_menu' => $original->id_menu, 'jumlah' => 2]],
+        ])->assertRedirect();
+
+        // Pesanan ke-2 berturut-turut oleh pelanggan yang sama
+        $this->post(route('checkout.simpan'), [
+            'mode' => 'langsung',
+            'metode_pengambilan' => 'Pesan Antar',
+            'metode_pembayaran' => 'Tunai (COD)',
+            'wilayah' => 'Kota Blitar',
+            'alamat' => 'Jl. Melati No. 5',
+            'no_hp' => '081999888777',
+            'items' => [['id_menu' => $bubur->id_menu, 'jumlah' => 1]],
+        ])->assertRedirect();
+
+        $pesananUser = Transaksi::where('user_id', $user->id)->orderBy('id_transaksi')->get();
+        $this->assertCount(2, $pesananUser);
+        $this->assertGreaterThan(8, $pesananUser[0]->id_transaksi);
+        $this->assertGreaterThan($pesananUser[0]->id_transaksi, $pesananUser[1]->id_transaksi);
+
+        // Data dummy SKH-00001..SKH-00008 tetap utuh & terpisah (user_id NULL)
+        $this->assertEquals(8, Transaksi::whereNull('user_id')->count());
     }
 
     public function test_admin_upload_ganti_dan_hapus_foto_menu(): void

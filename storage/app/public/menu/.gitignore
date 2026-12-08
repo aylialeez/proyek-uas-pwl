@@ -1,0 +1,8 @@
+# Abaikan foto upload tambahan di lokal, tetapi tetap track 5 foto resmi menu UMKM di GitHub.
+*
+!.gitignore
+!sari-kacang-ijo-original.jpg
+!sari-kacang-ijo-sea-salt-caramel.jpg
+!sari-kacang-ijo-cream-cheese.jpg
+!sari-kacang-ijo-milk-coffee.jpg
+!bubur-sumsum-sari-kacang-ijo-original.jpg

@@ -159,7 +159,9 @@ class CheckoutController extends Controller
                     ];
                 }
 
-                // Simpan data header transaksi dengan status awal 'Diproses'
+                // Simpan data header transaksi dengan status awal 'Diproses'.
+                // Relasi user_id diisi ID pelanggan yang sedang login (auto-increment id_transaksi >= 9
+                // setelah 8 nota dummy), sehingga tidak pernah bentrok dengan transaksi dummy (user_id NULL).
                 $transaksi = Transaksi::create([
                     'user_id' => $user->id,
                     'nama_pelanggan' => $user->name,

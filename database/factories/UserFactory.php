@@ -28,6 +28,8 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
+            // Default role factory disetel 'pelanggan' agar selaras dengan skema tabel users (admin/pelanggan)
+            'role' => 'pelanggan',
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];

@@ -1,2 +1,4 @@
 *
+!menu/
+!menu/**
 !.gitignore

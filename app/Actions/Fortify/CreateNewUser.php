@@ -45,7 +45,9 @@ class CreateNewUser implements CreatesNewUsers
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ])->validate();
 
-        // Simpan pelanggan baru secara real-time ke tabel users dengan role default 'pelanggan'
+        // Simpan pelanggan baru secara real-time ke tabel users dengan role default 'pelanggan'.
+        // Setelah tersimpan, Fortify langsung melakukan login otomatis untuk user ini sehingga
+        // pelanggan bisa langsung berbelanja dan melakukan pemesanan berulang tanpa bentrok dengan data dummy.
         return User::create([
             'name' => $input['name'],
             'email' => $input['email'],
