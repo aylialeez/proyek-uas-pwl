@@ -8,7 +8,7 @@
     <div>
         <h3 class="fw-bold mb-1"><i class="bi bi-speedometer2 me-2 text-skh"></i>Dashboard Pemilik & Laporan Keuangan</h3>
         <p class="text-muted mb-0">
-            Grafik batang dan rincian pendapatan dihitung khusus dari transaksi berstatus <span class="badge bg-success">Selesai</span>.
+            Grafik dan rincian pendapatan dihitung khusus dari transaksi berstatus <span class="badge bg-success">Selesai</span>.
         </p>
     </div>
     <form method="GET" action="{{ route('admin.dashboard') }}" class="d-flex flex-wrap gap-2 align-items-end">
@@ -67,16 +67,16 @@
     </div>
 </div>
 
-{{-- Grafik Batang Pendapatan Penjualan menggunakan Chart.js (Pola Praktikum 9) --}}
+{{-- Grafik Pendapatan Penjualan menggunakan Chart.js (Pola Praktikum 9) --}}
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-bar-chart-fill me-2 text-skh"></i>Grafik Batang Pendapatan Penjualan (Status Selesai)</span>
+        <span><i class="bi bi-graph-up me-2 text-skh"></i>Grafik Pendapatan Penjualan (Status Selesai)</span>
         <span class="badge bg-skh-soft text-skh">{{ count($labelGrafik) }} hari tercatat</span>
     </div>
     <div class="card-body">
         @if(count($labelGrafik) === 0)
             <div class="text-center py-5 text-muted">
-                <i class="bi bi-bar-chart fs-1 d-block mb-2"></i>
+                <i class="bi bi-graph-up fs-1 d-block mb-2"></i>
                 Belum ada transaksi berstatus <strong>Selesai</strong> pada rentang tanggal yang dipilih.
             </div>
         @else
@@ -220,7 +220,7 @@
 @endsection
 
 @push('scripts')
-{{-- Library Chart.js untuk merender Grafik Batang (Bar Chart) sesuai Praktikum 9 --}}
+{{-- Library Chart.js untuk merender Grafik Garis (Line Chart) sesuai Praktikum 9 --}}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     // Ambil data label tanggal dan total pendapatan harian dari controller Laravel
@@ -228,30 +228,40 @@
     const dataGrafik = @json($dataGrafik);
     const canvasGrafik = document.getElementById('grafikPenjualan');
 
-    // Inisialisasi Grafik Batang jika elemen canvas tersedia
-    if (canvasGrafik && labelGrafik.length > 0) {
+    // Inisialisasi Grafik Garis jika elemen canvas tersedia dan data tidak kosong
+    if (canvasGrafik && Array.isArray(labelGrafik) && labelGrafik.length > 0 && Array.isArray(dataGrafik) && dataGrafik.length > 0) {
         new Chart(canvasGrafik, {
-            type: 'bar',
+            type: 'line',
             data: {
                 labels: labelGrafik,
                 datasets: [{
                     label: 'Pendapatan (Rp)',
                     data: dataGrafik,
-                    backgroundColor: 'rgba(27, 107, 66, 0.72)',
-                    borderColor: 'rgba(19, 78, 48, 1)',
-                    borderWidth: 1,
-                    borderRadius: 6
+                    fill: true,
+                    backgroundColor: 'rgba(27, 107, 66, 0.14)',
+                    borderColor: 'rgba(27, 107, 66, 1)',
+                    borderWidth: 2.5,
+                    tension: 0.3,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: 'rgba(27, 107, 66, 1)',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 2
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
                 plugins: {
                     tooltip: {
                         callbacks: {
                             // Format angka tooltip menjadi mata uang Rupiah
                             label: function (context) {
-                                return 'Pendapatan: Rp ' + new Intl.NumberFormat('id-ID').format(context.raw);
+                                return 'Pendapatan: Rp ' + new Intl.NumberFormat('id-ID').format(Number(context.raw ?? 0));
                             }
                         }
                     }
