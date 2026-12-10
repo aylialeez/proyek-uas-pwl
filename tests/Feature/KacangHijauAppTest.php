@@ -179,8 +179,8 @@ class KacangHijauAppTest extends TestCase
             'no_hp' => '08123456789',
             'wilayah' => 'Kabupaten Blitar',
             'alamat' => 'Jl. Garum No. 1',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => '123456',
+            'password_confirmation' => '123456',
         ]);
         $registerResponse->assertRedirect('/');
         $this->assertAuthenticated();
@@ -249,15 +249,15 @@ class KacangHijauAppTest extends TestCase
             'no_hp' => '081999888777',
             'wilayah' => 'Kota Blitar',
             'alamat' => 'Jl. Melati No. 5',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'rahasi',
+            'password_confirmation' => 'rahasi',
         ])->assertRedirect('/');
 
         // Logout lalu login ulang untuk memastikan autentikasi pelanggan berjalan normal
         $this->post('/logout');
         $this->post('/login', [
             'email' => 'siti@pelanggan.test',
-            'password' => 'rahasia123',
+            'password' => 'rahasi',
         ])->assertRedirect('/');
 
         $user = User::where('email', 'siti@pelanggan.test')->firstOrFail();
@@ -375,7 +375,7 @@ class KacangHijauAppTest extends TestCase
 
         // Catat transaksi awal dengan status 'Diproses' (Rp 22.000)
         $this->post(route('admin.transaksi.store'), [
-            'user_id' => $pelanggan->id,
+            'nama_pelanggan' => 'Pembeli WA',
             'id_menu' => $menu->id_menu,
             'jumlah' => 2,
             'sumber_pesanan' => 'Chat Media Sosial',
@@ -410,5 +410,106 @@ class KacangHijauAppTest extends TestCase
             ->assertViewHas('totalPendapatan', 22000)
             ->assertViewHas('totalProduk', 2)
             ->assertSee('22.000');
+    }
+
+    public function test_validasi_no_hp_password_maks_6_dan_form_pesanan_offline_admin(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $kat = Kategori::create(['nama_kategori' => 'Minuman']);
+        $menu = Menu::create([
+            'nama_menu' => 'Sari Kacang Ijo Validasi',
+            'harga' => 10000,
+            'stok' => 20,
+            'ukuran_ml' => 350,
+            'id_kategori' => $kat->id_kategori,
+        ]);
+
+        // 1. Registrasi gagal jika password > 6 karakter atau no_hp bukan angka / > 15 digit
+        $this->post('/register', [
+            'name' => 'Pelanggan Invalid',
+            'email' => 'invalid@pelanggan.test',
+            'no_hp' => '0812abc!@#',
+            'password' => '1234567',
+            'password_confirmation' => '1234567',
+        ])->assertSessionHasErrors(['no_hp', 'password']);
+
+        $this->post('/register', [
+            'name' => 'Pelanggan Panjang',
+            'email' => 'panjang@pelanggan.test',
+            'no_hp' => '0812345678901234', // 16 digit
+            'password' => '123456',
+            'password_confirmation' => '123456',
+        ])->assertSessionHasErrors(['no_hp']);
+
+        // 2. Registrasi berhasil dengan password <= 6 karakter dan no_hp angka <= 15 digit
+        $this->post('/register', [
+            'name' => 'Pelanggan Valid',
+            'email' => 'valid@pelanggan.test',
+            'no_hp' => '081234567890123', // 15 digit
+            'password' => 'abc123',
+            'password_confirmation' => 'abc123',
+        ])->assertRedirect('/');
+
+        // 3. Checkout menolak no_hp berisi huruf atau > 15 digit
+        $this->post(route('checkout.simpan'), [
+            'mode' => 'langsung',
+            'metode_pengambilan' => 'Ambil di Tempat',
+            'metode_pembayaran' => 'QRIS',
+            'no_hp' => '0812-abc-999',
+            'items' => [['id_menu' => $menu->id_menu, 'jumlah' => 1]],
+        ])->assertSessionHasErrors(['no_hp']);
+
+        // 4. Form admin catat pesanan menolak kanal 'Website' & mewajibkan wilayah/alamat saat 'Pesan Antar'
+        $this->actingAs($admin);
+
+        $this->post(route('admin.transaksi.store'), [
+            'nama_pelanggan' => 'Pembeli Test',
+            'id_menu' => $menu->id_menu,
+            'jumlah' => 1,
+            'sumber_pesanan' => 'Website',
+            'metode_pengambilan' => 'Pesan Antar',
+            'metode_pembayaran' => 'Tunai (COD)',
+            'status_transaksi' => Transaksi::STATUS_DIPROSES,
+        ])->assertSessionHasErrors(['sumber_pesanan', 'wilayah', 'alamat']);
+
+        // 5. Ambil di Tempat tidak menyimpan wilayah/alamat antar (meski dikirim) & ongkir 0
+        $this->post(route('admin.transaksi.store'), [
+            'nama_pelanggan' => 'Pembeli Outlet',
+            'id_menu' => $menu->id_menu,
+            'jumlah' => 2,
+            'sumber_pesanan' => 'Pembeli Langsung',
+            'metode_pengambilan' => 'Ambil di Tempat',
+            'metode_pembayaran' => 'Tunai (COD)',
+            'wilayah' => 'Kabupaten Blitar',
+            'alamat' => 'Seharusnya tidak dipakai',
+            'status_transaksi' => Transaksi::STATUS_SELESAI,
+        ])->assertRedirect();
+
+        $trxOutlet = Transaksi::latest('id_transaksi')->firstOrFail();
+        $this->assertNull($trxOutlet->user_id);
+        $this->assertEquals('Pembeli Outlet', $trxOutlet->nama_pelanggan);
+        $this->assertNull($trxOutlet->wilayah);
+        $this->assertEquals('Ambil di Tempat (Outlet Bendo)', $trxOutlet->alamat);
+        $this->assertEquals(0, $trxOutlet->ongkir);
+        $this->assertEquals(20000, $trxOutlet->total_harga);
+
+        // 6. Pesan Antar menghitung ongkir Kabupaten Blitar (20.000) dan menyimpan wilayah + alamat lengkap
+        $this->post(route('admin.transaksi.store'), [
+            'nama_pelanggan' => 'Pembeli Antar WA',
+            'id_menu' => $menu->id_menu,
+            'jumlah' => 2,
+            'sumber_pesanan' => 'Chat Media Sosial',
+            'metode_pengambilan' => 'Pesan Antar',
+            'metode_pembayaran' => 'Transfer Bank',
+            'wilayah' => 'Kabupaten Blitar',
+            'alamat' => 'Jl. Merdeka No. 12, Garum',
+            'status_transaksi' => Transaksi::STATUS_DIPROSES,
+        ])->assertRedirect();
+
+        $trxAntar = Transaksi::latest('id_transaksi')->firstOrFail();
+        $this->assertEquals('Kabupaten Blitar', $trxAntar->wilayah);
+        $this->assertEquals('Jl. Merdeka No. 12, Garum', $trxAntar->alamat);
+        $this->assertEquals(20000, $trxAntar->ongkir);
+        $this->assertEquals(40000, $trxAntar->total_harga);
     }
 }

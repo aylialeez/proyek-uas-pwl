@@ -26,8 +26,11 @@
                         </div>
                         <div class="col-md-6">
                             <label for="no_hp" class="form-label fw-semibold">Nomor HP / WhatsApp</label>
-                            <input type="text" name="no_hp" id="no_hp" class="form-control @error('no_hp') is-invalid @enderror"
-                                   value="{{ old('no_hp') }}" placeholder="08xxxxxxxxxx">
+                            <input type="tel" name="no_hp" id="no_hp" class="form-control @error('no_hp') is-invalid @enderror"
+                                   value="{{ old('no_hp') }}" inputmode="numeric" pattern="[0-9]{1,15}" maxlength="15"
+                                   title="Nomor HP hanya boleh berisi angka, maksimal 15 digit"
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 15)"
+                                   placeholder="08xxxxxxxxxx">
                             @error('no_hp')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
@@ -54,13 +57,13 @@
                         <div class="col-md-6">
                             <label for="password" class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
                             <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror"
-                                   required minlength="6" placeholder="Minimal 6 karakter">
+                                   required maxlength="6" placeholder="Maksimal 6 karakter">
                             @error('password')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-6">
                             <label for="password_confirmation" class="form-label fw-semibold">Konfirmasi Password <span class="text-danger">*</span></label>
                             <input type="password" name="password_confirmation" id="password_confirmation" class="form-control"
-                                   required minlength="6" placeholder="Ulangi password">
+                                   required maxlength="6" placeholder="Ulangi password">
                         </div>
                     </div>
 

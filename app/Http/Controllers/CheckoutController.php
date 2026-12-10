@@ -100,7 +100,8 @@ class CheckoutController extends Controller
                 'string',
                 'max:500',
             ],
-            'no_hp' => ['required', 'string', 'max:20'],
+            // No. HP wajib berupa angka saja (0-9) dengan panjang maksimal 15 digit
+            'no_hp' => ['required', 'digits_between:1,15'],
             'catatan' => ['nullable', 'string', 'max:500'],
             'mode' => ['nullable', 'string'],
         ], [
@@ -110,6 +111,7 @@ class CheckoutController extends Controller
             'wilayah.required' => 'Pilih wilayah pengiriman untuk Pesan Antar.',
             'alamat.required' => 'Isi alamat lengkap pengiriman untuk Pesan Antar.',
             'no_hp.required' => 'Nomor HP wajib diisi agar pesanan dapat dikonfirmasi.',
+            'no_hp.digits_between' => 'Nomor HP hanya boleh berisi angka (0-9) dengan panjang maksimal 15 digit.',
         ]);
 
         $user = $request->user();

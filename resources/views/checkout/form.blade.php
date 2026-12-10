@@ -69,8 +69,12 @@
                         </div>
                         <div class="col-md-6">
                             <label for="no_hp" class="form-label fw-semibold">No. HP / WhatsApp <span class="text-danger">*</span></label>
-                            <input type="text" name="no_hp" id="no_hp" class="form-control"
-                                   value="{{ old('no_hp', $user->no_hp) }}" required placeholder="08xxxxxxxxxx">
+                            <input type="tel" name="no_hp" id="no_hp" class="form-control @error('no_hp') is-invalid @enderror"
+                                   value="{{ old('no_hp', $user->no_hp) }}" required inputmode="numeric" pattern="[0-9]{1,15}" maxlength="15"
+                                   title="Nomor HP hanya boleh berisi angka, maksimal 15 digit"
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 15)"
+                                   placeholder="08xxxxxxxxxx">
+                            @error('no_hp')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
                         <div class="col-md-6">
@@ -163,6 +167,7 @@
 document.addEventListener('DOMContentLoaded', function () {
     const metodeSelect = document.getElementById('metode_pengambilan');
     const wilayahSelect = document.getElementById('wilayah');
+    const alamatInput = document.getElementById('alamat');
     const deliveryFields = document.getElementById('deliveryFields');
     const qtyInputs = document.querySelectorAll('.qty-input');
 
@@ -180,6 +185,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const isDelivery = metodeSelect.value === 'Pesan Antar';
         deliveryFields.style.display = isDelivery ? 'block' : 'none';
+        wilayahSelect.required = isDelivery;
+        alamatInput.required = isDelivery;
+        wilayahSelect.disabled = !isDelivery;
+        alamatInput.disabled = !isDelivery;
 
         let ongkir = 0;
         if (isDelivery) {

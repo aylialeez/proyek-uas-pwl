@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\DetailTransaksi;
 use App\Models\Menu;
 use App\Models\Transaksi;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -53,8 +52,6 @@ class AdminTransaksiController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        // Daftar pelanggan yang sudah mendaftar secara real-time di website
-        $pelanggans = User::where('role', 'pelanggan')->orderBy('name')->get();
         $menus = Menu::where('stok', '>', 0)->orderBy('nama_menu')->get();
 
         return view('admin.transaksi.index', compact(
@@ -66,7 +63,6 @@ class AdminTransaksiController extends Controller
             'totalOmzetSelesai',
             'totalTransaksiSelesai',
             'totalSemuaFilter',
-            'pelanggans',
             'menus'
         ));
     }
@@ -77,17 +73,31 @@ class AdminTransaksiController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => ['nullable', 'exists:users,id'],
             'nama_pelanggan' => ['nullable', 'string', 'max:100'],
             'id_menu' => ['required', 'exists:menu,id_menu'],
             'jumlah' => ['required', 'integer', 'min:1'],
-            'sumber_pesanan' => ['required', Rule::in(Transaksi::SUMBER)],
+            // Kanal pesanan manual tidak menyertakan 'Website'
+            'sumber_pesanan' => ['required', Rule::in(Transaksi::SUMBER_MANUAL)],
             'metode_pengambilan' => ['required', Rule::in(Transaksi::METODE_PENGAMBILAN)],
             'metode_pembayaran' => ['required', Rule::in(Transaksi::METODE_PEMBAYARAN)],
-            'wilayah' => ['nullable', Rule::in(array_keys(Transaksi::ONGKIR))],
-            'alamat' => ['nullable', 'string', 'max:500'],
+            // Wilayah & alamat wajib diisi hanya ketika metode pengambilan adalah 'Pesan Antar'
+            'wilayah' => [
+                Rule::requiredIf(fn () => $request->input('metode_pengambilan') === 'Pesan Antar'),
+                'nullable',
+                Rule::in(array_keys(Transaksi::ONGKIR)),
+            ],
+            'alamat' => [
+                Rule::requiredIf(fn () => $request->input('metode_pengambilan') === 'Pesan Antar'),
+                'nullable',
+                'string',
+                'max:500',
+            ],
             'catatan' => ['nullable', 'string', 'max:500'],
             'status_transaksi' => ['required', Rule::in(Transaksi::STATUS)],
+        ], [
+            'sumber_pesanan.in' => 'Kanal pesanan manual tidak boleh menggunakan Website.',
+            'wilayah.required' => 'Pilih wilayah pengiriman untuk Pesan Antar.',
+            'alamat.required' => 'Isi alamat lengkap pengiriman untuk Pesan Antar.',
         ]);
 
         try {
@@ -98,20 +108,25 @@ class AdminTransaksiController extends Controller
                 // Kurangi stok menu sesuai jumlah pesanan
                 $menu->kurangiStok($jumlah);
 
-                $ongkir = Transaksi::hitungOngkir($validated['metode_pengambilan'], $validated['wilayah'] ?? null);
+                // Pastikan wilayah/alamat/ongkir hanya terisi saat metode 'Pesan Antar'
+                $metodePengambilan = $validated['metode_pengambilan'];
+                $wilayah = $metodePengambilan === 'Pesan Antar' ? ($validated['wilayah'] ?? null) : null;
+                $alamat = $metodePengambilan === 'Pesan Antar'
+                    ? trim((string) ($validated['alamat'] ?? ''))
+                    : 'Ambil di Tempat (Outlet Bendo)';
+                $ongkir = Transaksi::hitungOngkir($metodePengambilan, $wilayah);
                 $subtotal = $menu->harga * $jumlah;
 
-                $user = ! empty($validated['user_id']) ? User::find($validated['user_id']) : null;
-                $namaPelanggan = $user?->name ?? (trim((string) ($validated['nama_pelanggan'] ?? '')) ?: 'Pembeli Langsung');
+                $namaPelanggan = trim((string) ($validated['nama_pelanggan'] ?? '')) ?: 'Pembeli Langsung';
 
                 $transaksi = Transaksi::create([
-                    'user_id' => $user?->id,
+                    'user_id' => null,
                     'nama_pelanggan' => $namaPelanggan,
                     'tanggal' => now(),
-                    'metode_pengambilan' => $validated['metode_pengambilan'],
+                    'metode_pengambilan' => $metodePengambilan,
                     'metode_pembayaran' => $validated['metode_pembayaran'],
-                    'alamat' => ($validated['alamat'] ?? null) ?: 'Ambil di Tempat (Outlet Bendo)',
-                    'wilayah' => $validated['metode_pengambilan'] === 'Pesan Antar' ? ($validated['wilayah'] ?? null) : null,
+                    'alamat' => $alamat,
+                    'wilayah' => $wilayah,
                     'ongkir' => $ongkir,
                     'total_harga' => $subtotal + $ongkir,
                     'sumber_pesanan' => $validated['sumber_pesanan'],

@@ -11,8 +11,6 @@ use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
 {
-    use PasswordValidationRules;
-
     /**
      * Validate and create a newly registered user.
      *
@@ -31,18 +29,21 @@ class CreateNewUser implements CreatesNewUsers
                 'max:255',
                 Rule::unique(User::class),
             ],
-            'no_hp' => ['nullable', 'string', 'max:20'],
+            // No. HP hanya boleh berisi angka (0-9) dengan panjang maksimal 15 digit
+            'no_hp' => ['nullable', 'digits_between:1,15'],
             'alamat' => ['nullable', 'string', 'max:255'],
             'wilayah' => ['nullable', Rule::in(['Kota Blitar', 'Kabupaten Blitar'])],
-            'password' => $this->passwordRules(),
+            // Password registrasi pelanggan dibatasi maksimal 6 karakter
+            'password' => ['required', 'string', 'max:6', 'confirmed'],
         ], [
-            'name.required'      => 'Nama lengkap wajib diisi.',
-            'email.required'     => 'Email wajib diisi.',
-            'email.email'        => 'Format email tidak valid.',
-            'email.unique'       => 'Email ini sudah terdaftar. Silakan gunakan email lain atau langsung Login.',
-            'password.required'  => 'Password wajib diisi.',
-            'password.min'       => 'Password minimal harus :min karakter.',
-            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'name.required'         => 'Nama lengkap wajib diisi.',
+            'email.required'        => 'Email wajib diisi.',
+            'email.email'           => 'Format email tidak valid.',
+            'email.unique'          => 'Email ini sudah terdaftar. Silakan gunakan email lain atau langsung Login.',
+            'no_hp.digits_between'  => 'Nomor HP hanya boleh berisi angka (0-9) dengan panjang maksimal 15 digit.',
+            'password.required'     => 'Password wajib diisi.',
+            'password.max'          => 'Password maksimal :max karakter.',
+            'password.confirmed'    => 'Konfirmasi password tidak cocok.',
         ])->validate();
 
         // Simpan pelanggan baru secara real-time ke tabel users dengan role default 'pelanggan'.

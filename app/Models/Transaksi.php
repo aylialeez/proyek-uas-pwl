@@ -25,6 +25,9 @@ class Transaksi extends Model
 
     public const SUMBER = ['Website', 'Pembeli Langsung', 'Chat Media Sosial', 'GrabFood'];
 
+    // Pilihan kanal untuk pencatatan pesanan manual/offline oleh admin (tanpa Website)
+    public const SUMBER_MANUAL = ['Pembeli Langsung', 'Chat Media Sosial', 'GrabFood'];
+
     public const METODE_PENGAMBILAN = ['Ambil di Tempat', 'Pesan Antar'];
 
     public const METODE_PEMBAYARAN = ['Tunai (COD)', 'Transfer Bank', 'QRIS'];
