@@ -26,6 +26,10 @@ class UpdateUserPassword implements UpdatesUserPasswords
             'password' => $this->passwordRules(),
         ], [
             'current_password.current_password' => __('The provided password does not match your current password.'),
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password harus tepat 6 karakter.',
+            'password.max' => 'Password harus tepat 6 karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ])->validateWithBag('updatePassword');
 
         $user->forceFill([

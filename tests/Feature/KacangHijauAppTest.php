@@ -424,14 +424,27 @@ class KacangHijauAppTest extends TestCase
             'id_kategori' => $kat->id_kategori,
         ]);
 
-        // 1. Registrasi gagal jika password > 6 karakter atau no_hp bukan angka / > 15 digit
+        // 1. Registrasi gagal jika password < 6 atau > 6 karakter, atau no_hp bukan angka / > 15 digit
+        $this->post('/register', [
+            'name' => 'Pelanggan Pendek',
+            'email' => 'pendek@pelanggan.test',
+            'no_hp' => '08123456789',
+            'password' => '12345',
+            'password_confirmation' => '12345',
+        ])->assertSessionHasErrors([
+            'password' => 'Password harus tepat 6 karakter.',
+        ]);
+
         $this->post('/register', [
             'name' => 'Pelanggan Invalid',
             'email' => 'invalid@pelanggan.test',
             'no_hp' => '0812abc!@#',
             'password' => '1234567',
             'password_confirmation' => '1234567',
-        ])->assertSessionHasErrors(['no_hp', 'password']);
+        ])->assertSessionHasErrors([
+            'no_hp',
+            'password' => 'Password harus tepat 6 karakter.',
+        ]);
 
         $this->post('/register', [
             'name' => 'Pelanggan Panjang',

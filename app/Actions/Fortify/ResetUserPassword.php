@@ -23,6 +23,11 @@ class ResetUserPassword implements ResetsUserPasswords
     {
         Validator::make($input, [
             'password' => $this->passwordRules(),
+        ], [
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password harus tepat 6 karakter.',
+            'password.max' => 'Password harus tepat 6 karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ])->validate();
 
         $user->forceFill([

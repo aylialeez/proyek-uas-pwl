@@ -3,17 +3,16 @@
 namespace App\Actions\Fortify;
 
 use Illuminate\Contracts\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 trait PasswordValidationRules
 {
     /**
-     * Get the validation rules used to validate passwords.
+     * Aturan validasi password: wajib diisi dan harus tepat 6 karakter (min:6 dan max:6).
      *
      * @return array<int, Rule|array<mixed>|string>
      */
     protected function passwordRules(): array
     {
-        return ['required', 'string', Password::min(6), 'confirmed'];
+        return ['required', 'string', 'min:6', 'max:6', 'confirmed'];
     }
 }

@@ -57,13 +57,13 @@
                         <div class="col-md-6">
                             <label for="password" class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
                             <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror"
-                                   required maxlength="6" placeholder="Maksimal 6 karakter">
+                                   required minlength="6" maxlength="6" placeholder="Tepat 6 karakter">
                             @error('password')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-6">
                             <label for="password_confirmation" class="form-label fw-semibold">Konfirmasi Password <span class="text-danger">*</span></label>
                             <input type="password" name="password_confirmation" id="password_confirmation" class="form-control"
-                                   required maxlength="6" placeholder="Ulangi password">
+                                   required minlength="6" maxlength="6" placeholder="Ulangi password">
                         </div>
                     </div>
 
